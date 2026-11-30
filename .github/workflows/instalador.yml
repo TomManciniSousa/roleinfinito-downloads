@@ -1,0 +1,26 @@
+# Monta o instalador do Windows (Inno Setup) a partir do RoleInfinito.exe de uma release e
+# o anexa à mesma release. Disparado à mão ou pelo tools/publicar.sh do projeto do jogo.
+name: Instalador do Windows
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão (ex.: 0.54)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  instalador:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixa o jogo da release
+        run: gh release download "v${{ inputs.versao }}" --pattern RoleInfinito.exe --repo ${{ github.repository }}
+      - name: Instala o Inno Setup
+        run: choco install innosetup --no-progress -y
+      - name: Monta o instalador
+        run: '& "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" "/DVersao=${{ inputs.versao }}" setup.iss'
+      - name: Anexa à release
+        run: gh release upload "v${{ inputs.versao }}" Saida/RoleInfinito-Instalador-Windows.exe --clobber --repo ${{ github.repository }}
