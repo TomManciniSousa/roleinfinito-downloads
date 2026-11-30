@@ -1,0 +1,45 @@
+# Monta o pacote MSIX para enviar à Microsoft Store (a Store assina o pacote na publicação,
+# e é isso que deixa o jogo confiável no Windows, inclusive com o Controle Inteligente).
+# A identidade vem do Partner Center (Produto > Identidade do produto).
+name: Pacote da Microsoft Store
+on:
+  workflow_dispatch:
+    inputs:
+      versao:
+        description: "Versão do jogo (ex.: 0.54)"
+        required: true
+      nome:
+        description: "Package/Identity/Name (Partner Center)"
+        required: true
+      editor:
+        description: "Package/Identity/Publisher (Partner Center, começa com CN=)"
+        required: true
+      editor_nome:
+        description: "Package/Properties/PublisherDisplayName (Partner Center)"
+        required: true
+permissions:
+  contents: write
+jobs:
+  msix:
+    runs-on: windows-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Baixa o jogo da release
+        run: gh release download "v${{ inputs.versao }}" --pattern RoleInfinito.exe --repo ${{ github.repository }} --dir msix
+      - name: Preenche a identidade
+        shell: pwsh
+        run: |
+          $v = "${{ inputs.versao }}".Split(".")
+          $versao = "{0}.{1}.0.0" -f [int]$v[0], [int]$v[1]
+          $m = Get-Content msix/AppxManifest.xml -Raw -Encoding UTF8
+          $m = $m.Replace("{{NOME}}", "${{ inputs.nome }}").Replace("{{EDITOR}}", "${{ inputs.editor }}").Replace("{{EDITOR_NOME}}", "${{ inputs.editor_nome }}").Replace("{{VERSAO}}", $versao)
+          Set-Content msix/AppxManifest.xml $m -Encoding UTF8
+      - name: Empacota
+        shell: pwsh
+        run: |
+          $tool = Get-ChildItem "C:\Program Files (x86)\Windows Kits\10\bin\*\x64\makeappx.exe" | Sort-Object FullName -Descending | Select-Object -First 1
+          & $tool.FullName pack /d msix /p RoleInfinito-Store.msix /o
+      - name: Anexa à release
+        run: gh release upload "v${{ inputs.versao }}" RoleInfinito-Store.msix --clobber --repo ${{ github.repository }}
