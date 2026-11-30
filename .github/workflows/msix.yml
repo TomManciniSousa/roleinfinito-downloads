@@ -17,6 +17,10 @@ on:
       editor_nome:
         description: "Package/Properties/PublisherDisplayName (Partner Center)"
         required: true
+      revisao:
+        description: "Revisão do pacote (sobe quando a mesma versão é reenviada à Store)"
+        required: false
+        default: "0"
 permissions:
   contents: write
 jobs:
@@ -32,7 +36,7 @@ jobs:
         shell: pwsh
         run: |
           $v = "${{ inputs.versao }}".Split(".")
-          $versao = "{0}.{1}.0.0" -f [int]$v[0], [int]$v[1]
+          $versao = "{0}.{1}.{2}.0" -f [int]$v[0], [int]$v[1], [int]"${{ inputs.revisao }}"
           $m = Get-Content msix/AppxManifest.xml -Raw -Encoding UTF8
           $m = $m.Replace("{{NOME}}", "${{ inputs.nome }}").Replace("{{EDITOR}}", "${{ inputs.editor }}").Replace("{{EDITOR_NOME}}", "${{ inputs.editor_nome }}").Replace("{{VERSAO}}", $versao)
           Set-Content msix/AppxManifest.xml $m -Encoding UTF8
